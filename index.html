@@ -1651,12 +1651,44 @@
              scritta. Non sta solo nella barra in basso, dove l'invito
              a scaricare l'app della pagina condivisa puo' coprirlo. */
           var btnWaTop = el('a', 'btn-wa-top',
-            conFoto.length ? '1 · Invia la scheda su WhatsApp' : 'Invia a Christian su WhatsApp');
+            puoCondividereFoto ? 'Invia scheda e foto a Christian 📸'
+              : (conFoto.length ? '1 · Invia la scheda su WhatsApp' : 'Invia a Christian su WhatsApp'));
           btnWaTop.href = waUrl(testoInvio);
           btnWaTop.id = 'act-whatsapp-top';
+          if (puoCondividereFoto) {
+            /* Un solo invio: foto e scheda partono insieme, la scheda
+               come didascalia della foto. Il cliente tocca il pulsante,
+               sceglie WhatsApp e la chat di Christian. */
+            btnWaTop.addEventListener('click', function (e) {
+              e.preventDefault();
+              navigator.share({ files: fileFoto, text: testoInvio }).catch(function (err) {
+                if (err && err.name === 'AbortError') return;
+                window.location.href = waUrl(testoInvio);
+              });
+            });
+            if (!document.__ptShareGuard) {
+              document.__ptShareGuard = true;
+              document.addEventListener('click', function (e) {
+                var t = e.target;
+                if (t && t.id === 'act-whatsapp' && window.__ptShareData) {
+                  e.preventDefault();
+                  var d = window.__ptShareData;
+                  navigator.share({ files: d.files, text: d.text }).catch(function (err) {
+                    if (err && err.name === 'AbortError') return;
+                    window.location.href = d.href;
+                  });
+                }
+              }, true);
+            }
+            window.__ptShareData = { files: fileFoto, text: testoInvio, href: waUrl(testoInvio) };
+          } else {
+            window.__ptShareData = null;
+          }
           c.appendChild(btnWaTop);
           c.appendChild(el('p', 'wa-nota',
-            'Si apre WhatsApp con la scheda già scritta: premi la freccia di invio.'));
+            puoCondividereFoto
+              ? 'Tocca il pulsante verde, scegli WhatsApp e poi Christian: scheda e foto partono insieme, in un unico invio.'
+              : 'Si apre WhatsApp con la scheda già scritta: premi la freccia di invio.'));
           /* Link di riserva wa.me, ben visibile subito sotto */
           var fbLink = el('a', 'btn-wa-riserva', 'Link di riserva WhatsApp');
           fbLink.href = waUrlWeb(testoInvio);
@@ -1703,7 +1735,7 @@
           c.appendChild(stato);
           c.appendChild(copia);
 
-          if (conFoto.length) {
+          if (conFoto.length && !puoCondividereFoto) {
             var nomiFoto = conFoto.map(function (a) { return a.nome; }).join(' e ');
             var steps = el('div', 'foto-steps');
             steps.style.marginTop = '12px';
@@ -1815,9 +1847,11 @@
 
           setActions([
             backAction(),
-            { label: conFoto.length
-                ? '1 · Invia la scheda su WhatsApp'
-                : 'Invia a Christian su WhatsApp',
+            { label: puoCondividereFoto
+                ? 'Invia scheda e foto 📸'
+                : (conFoto.length
+                  ? '1 · Invia la scheda su WhatsApp'
+                  : 'Invia a Christian su WhatsApp'),
               cls: 'act-whatsapp', id: 'act-whatsapp',
               href: waUrl(testo) }
           ]);
