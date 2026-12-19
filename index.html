@@ -1597,10 +1597,12 @@
           if (seg.length) righe.push(['⚠ Da segnalare a Christian', seg.join(', '), 'q15', idx, true]);
           return righe;
         }
-        function costruisciTesto() {
+        function costruisciTesto(fotoAllegata) {
           /* Testo corto apposta: solo le risposte date (le righe vuote
              non viaggiano), cosi' il collegamento WhatsApp resta breve
-             anche con piu' animali e si apre senza intoppi. */
+             anche con piu' animali e si apre senza intoppi.
+             fotoAllegata=true: il testo viaggia come didascalia della
+             foto (invio unico), quindi la riga foto dice che e' allegata. */
           var righe = [];
           righe.push('🐾 Scheda Pets Tribù');
           animaliValidi().forEach(function (a) {
@@ -1613,7 +1615,9 @@
                 .replace('⚠ Da segnalare a Christian', '⚠ Da segnalare');
               righe.push('• ' + label + ': ' + r[1]);
             });
-            if (a.foto) righe.push('• Foto: te la mando qui in chat 📸');
+            if (a.foto) righe.push(fotoAllegata
+              ? '• Foto: allegata a questo messaggio 📸'
+              : '• Foto: te la mando qui in chat 📸');
           });
           righe.push('');
           righe.push('👤 Cliente: ' + S.cliente.nome);
@@ -1638,13 +1642,26 @@
         function renderFinale(c) {
           var conFoto = animaliValidi().filter(function (a) { return a.foto; });
           var fileFoto = conFoto.map(function (a) { return a.foto.file; });
-          var puoCondividereFoto = false;
+          var shareFotoDisponibile = false;
           try {
-            puoCondividereFoto = !!(fileFoto.length && navigator.canShare &&
+            shareFotoDisponibile = !!(fileFoto.length && navigator.canShare &&
               navigator.canShare({ files: fileFoto }));
-          } catch (e) { puoCondividereFoto = false; }
+          } catch (e) { shareFotoDisponibile = false; }
 
-          var testoInvio = costruisciTesto();
+          var testoInvio = costruisciTesto(false);
+          /* Invio unico foto+scheda: su WhatsApp il testo allegato a una
+             foto diventa didascalia, con limite 1024 caratteri. Oltre,
+             WhatsApp taglierebbe la coda (dove stanno nome e telefono
+             del cliente): per le schede lunghe si passa ai due tocchi
+             guidati, scheda intera prima e foto col pulsante 2. */
+          var testoCaption = costruisciTesto(true);
+          if (testoCaption.length > 1000) {
+            testoCaption = testoCaption
+              .replace(/^• /gm, '')
+              .replace('Grazie Jack! Aspetto il piccolo omaggio. 🐾', 'Grazie! 🐾');
+          }
+          var invioUnico = shareFotoDisponibile && testoCaption.length <= 1000;
+          var puoCondividereFoto = invioUnico;
           c.appendChild(el('h1', 'final-title', 'Manca solo l’invio!'));
           /* 1 · Pulsante verde grande in cima: vero link nella stessa
              finestra verso api.whatsapp.com/send, con la scheda gia'
@@ -1655,15 +1672,19 @@
               : (conFoto.length ? '1 · Invia la scheda su WhatsApp' : 'Invia a Christian su WhatsApp'));
           btnWaTop.href = waUrl(testoInvio);
           btnWaTop.id = 'act-whatsapp-top';
+          var statoInvio = el('p', 'ok');
+          statoInvio.setAttribute('role', 'status');
+          statoInvio.style.margin = '0 0 8px';
+          statoInvio.style.textAlign = 'center';
           if (puoCondividereFoto) {
             /* Un solo invio: foto e scheda partono insieme, la scheda
                come didascalia della foto. Il cliente tocca il pulsante,
                sceglie WhatsApp e la chat di Christian. */
             btnWaTop.addEventListener('click', function (e) {
               e.preventDefault();
-              navigator.share({ files: fileFoto, text: testoInvio }).catch(function (err) {
+              navigator.share({ files: fileFoto, text: testoCaption }).catch(function (err) {
                 if (err && err.name === 'AbortError') return;
-                window.location.href = waUrl(testoInvio);
+                statoInvio.textContent = 'La condivisione non è partita: tocca di nuovo il pulsante verde. Se non parte, usa il link di riserva qui sotto per la scheda e poi manda la foto con la graffetta nella chat.';
               });
             });
             if (!document.__ptShareGuard) {
@@ -1680,15 +1701,18 @@
                 }
               }, true);
             }
-            window.__ptShareData = { files: fileFoto, text: testoInvio, href: waUrl(testoInvio) };
+            window.__ptShareData = { files: fileFoto, text: testoCaption, href: waUrl(testoInvio) };
           } else {
             window.__ptShareData = null;
           }
           c.appendChild(btnWaTop);
+          c.appendChild(statoInvio);
           c.appendChild(el('p', 'wa-nota',
             puoCondividereFoto
-              ? 'Tocca il pulsante verde, scegli WhatsApp e poi Christian: scheda e foto partono insieme, in un unico invio.'
-              : 'Si apre WhatsApp con la scheda già scritta: premi la freccia di invio.'));
+              ? 'Tocca il pulsante verde, scegli WhatsApp e poi Christian (327 915 1892): scheda e foto partono insieme, in un unico invio.'
+              : (conFoto.length
+                ? 'La scheda è lunga: si manda in due tocchi guidati, così non si perde niente. Prima la scheda col pulsante verde, poi torna qui e manda la foto col pulsante 2.'
+                : 'Si apre WhatsApp con la scheda già scritta: premi la freccia di invio.')));
           /* Link di riserva wa.me, ben visibile subito sotto */
           var fbLink = el('a', 'btn-wa-riserva', 'Link di riserva WhatsApp');
           fbLink.href = waUrlWeb(testoInvio);
@@ -1751,7 +1775,7 @@
             btnFoto.type = 'button';
             btnFoto.id = 'act-foto-whatsapp';
             btnFoto.addEventListener('click', function () {
-              if (puoCondividereFoto && navigator.share) {
+              if (shareFotoDisponibile && navigator.share) {
                 navigator.share({
                   files: fileFoto,
                   text: '📸 Foto di ' + nomiFoto + ' — scheda Pets Tribù 🐾'
@@ -1792,7 +1816,9 @@
               fotoRow.appendChild(thumb);
             }
             fotoRow.appendChild(el('span', 'txt',
-              'Foto: ' + (a.foto ? 'aggiunta ✓ la mandi a Christian dopo la scheda' : 'nessuna (facoltativa)')));
+              'Foto: ' + (a.foto
+                ? (invioUnico ? 'aggiunta ✓ parte insieme alla scheda' : 'aggiunta ✓ la mandi col pulsante 2 qui sopra')
+                : 'nessuna (facoltativa)')));
             var editFoto = el('button', 'edit-btn', a.foto ? 'Modifica' : 'Aggiungi');
             editFoto.type = 'button';
             editFoto.setAttribute('aria-label',
@@ -1833,7 +1859,7 @@
           });
           c.appendChild(boxC);
 
-          var testo = testoInvio;
+          var testo = invioUnico ? testoCaption : testoInvio;
           var details = el('details', 'testo');
           details.open = false;
           details.appendChild(el('summary', null, 'Testo che verrà inviato a Christian'));
@@ -1853,7 +1879,7 @@
                   ? '1 · Invia la scheda su WhatsApp'
                   : 'Invia a Christian su WhatsApp'),
               cls: 'act-whatsapp', id: 'act-whatsapp',
-              href: waUrl(testo) }
+              href: waUrl(testoInvio) }
           ]);
         }
 
