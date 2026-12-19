@@ -1668,51 +1668,24 @@
              scritta. Non sta solo nella barra in basso, dove l'invito
              a scaricare l'app della pagina condivisa puo' coprirlo. */
           var btnWaTop = el('a', 'btn-wa-top',
-            puoCondividereFoto ? 'Invia scheda e foto a Christian 📸'
-              : (conFoto.length ? '1 · Invia la scheda su WhatsApp' : 'Invia a Christian su WhatsApp'));
+            'Invia la scheda a Christian su WhatsApp');
           btnWaTop.href = waUrl(testoInvio);
           btnWaTop.id = 'act-whatsapp-top';
           var statoInvio = el('p', 'ok');
           statoInvio.setAttribute('role', 'status');
           statoInvio.style.margin = '0 0 8px';
           statoInvio.style.textAlign = 'center';
-          if (puoCondividereFoto) {
-            /* Un solo invio: foto e scheda partono insieme, la scheda
-               come didascalia della foto. Il cliente tocca il pulsante,
-               sceglie WhatsApp e la chat di Christian. */
-            btnWaTop.addEventListener('click', function (e) {
-              e.preventDefault();
-              navigator.share({ files: fileFoto, text: testoCaption }).catch(function (err) {
-                if (err && err.name === 'AbortError') return;
-                statoInvio.textContent = 'La condivisione non è partita: tocca di nuovo il pulsante verde. Se non parte, usa il link di riserva qui sotto per la scheda e poi manda la foto con la graffetta nella chat.';
-              });
-            });
-            if (!document.__ptShareGuard) {
-              document.__ptShareGuard = true;
-              document.addEventListener('click', function (e) {
-                var t = e.target;
-                if (t && t.id === 'act-whatsapp' && window.__ptShareData) {
-                  e.preventDefault();
-                  var d = window.__ptShareData;
-                  navigator.share({ files: d.files, text: d.text }).catch(function (err) {
-                    if (err && err.name === 'AbortError') return;
-                    window.location.href = d.href;
-                  });
-                }
-              }, true);
-            }
-            window.__ptShareData = { files: fileFoto, text: testoCaption, href: waUrl(testoInvio) };
-          } else {
-            window.__ptShareData = null;
-          }
+          /* Invio diretto (scelta di Christian, 19/12/2026): il
+             pulsante verde apre subito WhatsApp nella chat di
+             Christian con la scheda gia' scritta. Niente finestra
+             di condivisione: il cliente fa due tocchi, pulsante
+             verde e freccia di invio. La foto resta facoltativa,
+             col pulsante sotto dopo l'invio della scheda. */
+          window.__ptShareData = null;
           c.appendChild(btnWaTop);
           c.appendChild(statoInvio);
           c.appendChild(el('p', 'wa-nota',
-            puoCondividereFoto
-              ? 'Tocca il pulsante verde, scegli WhatsApp e poi Christian (327 915 1892): scheda e foto partono insieme, in un unico invio.'
-              : (conFoto.length
-                ? 'La scheda è lunga: si manda in due tocchi guidati, così non si perde niente. Prima la scheda col pulsante verde, poi torna qui e manda la foto col pulsante 2.'
-                : 'Si apre WhatsApp con la scheda già scritta: premi la freccia di invio.')));
+            'Si apre WhatsApp con la scheda già scritta: premi la freccia di invio. Fatto!'));
           /* Link di riserva wa.me, ben visibile subito sotto */
           var fbLink = el('a', 'btn-wa-riserva', 'Link di riserva WhatsApp');
           fbLink.href = waUrlWeb(testoInvio);
@@ -1759,19 +1732,19 @@
           c.appendChild(stato);
           c.appendChild(copia);
 
-          if (conFoto.length && !puoCondividereFoto) {
+          if (conFoto.length) {
             var nomiFoto = conFoto.map(function (a) { return a.nome; }).join(' e ');
             var steps = el('div', 'foto-steps');
             steps.style.marginTop = '12px';
-            steps.appendChild(el('h3', null, '📸 Foto di ' + nomiFoto));
+            steps.appendChild(el('h3', null, '📸 Foto di ' + nomiFoto + ' (facoltativa)'));
             steps.appendChild(el('p', null,
-              'Dopo la scheda, torna qui e manda anche la foto.'));
+              'La scheda è già partita col pulsante verde. Se vuoi, aggiungi anche la foto: torna qui dopo l’invio e tocca questo pulsante.'));
             /* Pulsante di condivisione sempre visibile con la foto;
                sotto, in una riga, l'alternativa con la graffetta */
             var statoFoto = el('p', 'ok');
             statoFoto.setAttribute('role', 'status');
             var btnFoto = el('button', 'btn-foto-wa',
-              '2 · Manda la foto su WhatsApp 📸');
+              'Aggiungi la foto su WhatsApp 📸');
             btnFoto.type = 'button';
             btnFoto.id = 'act-foto-whatsapp';
             btnFoto.addEventListener('click', function () {
@@ -1859,7 +1832,7 @@
           });
           c.appendChild(boxC);
 
-          var testo = invioUnico ? testoCaption : testoInvio;
+          var testo = testoInvio;
           var details = el('details', 'testo');
           details.open = false;
           details.appendChild(el('summary', null, 'Testo che verrà inviato a Christian'));
@@ -1873,11 +1846,7 @@
 
           setActions([
             backAction(),
-            { label: puoCondividereFoto
-                ? 'Invia scheda e foto 📸'
-                : (conFoto.length
-                  ? '1 · Invia la scheda su WhatsApp'
-                  : 'Invia a Christian su WhatsApp'),
+            { label: 'Invia la scheda su WhatsApp',
               cls: 'act-whatsapp', id: 'act-whatsapp',
               href: waUrl(testoInvio) }
           ]);
